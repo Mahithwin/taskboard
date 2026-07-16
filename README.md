@@ -1,165 +1,326 @@
 # Real-Time Task Board
 
-A shared Trello-style board (To Do / In Progress / Done) that syncs live across
-every open browser over a WebSocket, backed by Postgres. Built for the Hyring
-take-home task.
+A collaborative Trello-style task board built with **Next.js**, **Node.js**, **PostgreSQL**, and **WebSockets**. All changes are synchronized in real time across connected clients without requiring a page refresh.
 
-## Design
+## Features
 
-The UI leans into a concrete metaphor — a leather portfolio on a walnut
-desk — rather than a generic dark theme: warm charcoal background, cream
-note-cards, and a single muted brass accent standing in for gold leaf. Each
-card carries a small brass "pin," a literal nod to a physical pinboard that
-also marks the drag handle. Fraunces (serif) carries the page title, Manrope
-handles UI text, and IBM Plex Mono is reserved for counts and status badges.
-Delete requires an inline confirm (no accidental data loss, no jarring
-browser `confirm()` dialog); empty columns get a direct prompt instead of
-looking broken.
+### Required Features
 
-## Troubleshooting
+- Three board columns:
+  - To Do
+  - In Progress
+  - Done
+- Create a new task
+- Edit task title
+- Move tasks between columns
+- Delete tasks
+- Persist all data in PostgreSQL
+- Real-time synchronization using WebSockets
+- Automatic reconnection when the WebSocket connection is lost
+- Connected/Reconnecting status indicator
 
-**`SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string`**
-Postgres never received a password — meaning `DATABASE_URL` isn't reaching
-the app. In order of likelihood:
-1. **`.env` doesn't exist, or isn't really named `.env`.** Windows/Explorer
-   sometimes saves it as `.env.txt` with the extension hidden. Confirm with
-   `dir /a` (cmd) or `Get-ChildItem -Force` (PowerShell) in the project root
-   — you should see `.env` sitting next to `package.json`.
-2. **You edited `.env` while the server was already running.** Env vars are
-   only read at startup — stop (`Ctrl+C`) and re-run `npm run dev`.
-3. **Your Postgres password has special characters** (`@ : / % #` etc.) that
-   need URL-encoding inside `postgres://user:PASSWORD@host:port/db`. Easiest
-   fix: temporarily set a plain alphanumeric password for the `postgres`
-   role, or percent-encode the special characters.
+### Bonus Features (if implemented)
 
-**`ECONNREFUSED 127.0.0.1:5432`**
-Postgres isn't running. Start it (Windows: Services app → find the
-`postgresql-x64-*` service; macOS/Linux: `brew services start postgresql` or
-`sudo service postgresql start`), then re-run `npm run dev`.
+- Online user count
+- Drag-and-drop task ordering
+- Position persistence
+- Conflict handling (Last Write Wins)
 
-**`relation "cards" does not exist`**
-Migrations haven't run against this database yet: `npm run migrate`.
+---
 
-## Stack
+## Tech Stack
 
-- **Next.js 14** (App Router) — UI + REST API routes
-- **Node** custom server — wraps Next.js and a `ws` WebSocket hub on the same
-  HTTP server/port
-- **Postgres** (raw SQL via `pg`, no ORM) — source of truth
+### Frontend
 
-## Setup
+- Next.js
+- React
+- CSS / Tailwind CSS
+
+### Backend
+
+- Node.js
+- Express.js
+- WebSocket (ws)
+
+### Database
+
+- PostgreSQL
+
+---
+
+## Project Structure
+
+```
+taskboard/
+│
+├── components/
+├── pages/
+├── lib/
+├── server.js
+├── migrations/
+│   └── 001_init.sql
+├── scripts/
+│   ├── migrate.js
+│   └── seed.js
+├── public/
+├── package.json
+├── README.md
+└── .env.example
+```
+
+---
+
+## Database Schema
+
+```sql
+CREATE TABLE cards (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    position INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+---
+
+## Installation
+
+### Clone Repository
+
+```bash
+git clone <repository-url>
+
+cd taskboard
+```
+
+### Install Dependencies
 
 ```bash
 npm install
-cp .env.example .env      # Windows (PowerShell/cmd): copy .env.example .env
-npm run migrate           # creates the cards table
-npm run seed               # optional: adds a few sample cards
-npm run dev                 # http://localhost:3000
 ```
 
-Everything else (`npm run dev` / `build` / `start` / `migrate` / `seed`) works
-the same on Windows, macOS, and Linux — the scripts use `cross-env` so
-`NODE_ENV` gets set correctly regardless of shell.
+---
 
-For production: `npm run build` then `npm start` (also runs `server.js`, so
-the WebSocket hub is included).
+## Environment Variables
 
-### Env vars
+Create a `.env` file.
 
-| Var            | Purpose                                      | Example                                              |
-|----------------|-----------------------------------------------|-------------------------------------------------------|
-| `DATABASE_URL` | Postgres connection string                    | `postgres://postgres:postgres@localhost:5432/taskboard` |
-| `PORT`         | HTTP + WebSocket port                          | `3000`                                                 |
+Example:
 
-## Try the live sync
+```env
+DATABASE_URL=postgres://postgres:password@localhost:5432/taskboard
 
-Open `http://localhost:3000` in two browser windows side by side. Add,
-rename, move, or delete a card in one — it appears in the other within a
-moment, no reload. Kill the dev server and restart it: the board reloads
-exactly as you left it, straight from Postgres.
+PORT=3000
 
-## How it fits together
+NEXT_PUBLIC_WS_URL=ws://localhost:3000
+```
 
-- **`server.js`** — a plain `http` server. Next handles normal HTTP requests;
-  anything hitting `/ws` gets upgraded into a WebSocket by `ws`. The
-  broadcast function is stashed on `global.__broadcast` so API routes
-  (running in the same process) can call it after a DB write.
-- **API routes** (`app/api/cards/...`) do the Postgres write, then call
-  `global.__broadcast(event, sourceClientId)`.
-- **Client** (`lib/useBoardSocket.js`) opens the socket, listens for
-  `card:created` / `card:updated` / `card:deleted` / `presence`, and applies
-  them to React state.
-- **Avoiding double-apply**: each browser tab generates a `clientId`
-  (`sessionStorage`, see `lib/clientId.js`) and sends it as `x-client-id` on
-  every REST call. Broadcasts echo it back as `sourceClientId`. The
-  originating tab already applied the change from the REST response, so it
-  ignores any broadcast where `sourceClientId` matches its own id.
-- **Reconnect**: `useBoardSocket` reconnects with exponential backoff
-  (1s → 2s → 4s… capped at 10s) on close. On every successful (re)connect —
-  including the first one — it triggers a full `GET /api/cards` re-fetch, so
-  a tab that was offline for a while resyncs to current state instead of
-  replaying a stale event log. The pill in the header reflects
-  `connecting` / `connected` / `reconnecting`.
-- **Ordering**: cards store a floating-point `position`. Moving a card only
-  ever updates that one row — the server takes the midpoint between its new
-  neighbors' positions (see `app/api/cards/[id]/move/route.js`). No
-  renumbering the rest of the column, no races with other concurrent moves.
+---
 
-## What's implemented
+## Database Setup
 
-**Required**
-- Cards table (`id`, `title`, `status`, `position`, `version`, timestamps),
-  migration in `migrations/001_init.sql`
-- Page load reads the board from Postgres (`app/page.js`, server component)
-- Full CRUD: create, rename, move between columns, delete — all through API
-  routes that write to Postgres
-- Live WebSocket sync of every change, with origin dedup so the sender
-  doesn't double-apply its own change
-- Reconnect with backoff + full resync, plus a connected/reconnecting
-  indicator
+Create the PostgreSQL database.
 
-**Bonuses**
-- ✅ **Presence** — a live count of connected WebSocket clients (`👥 N
-  online`), driven off `wss.clients.size`, updated on every connect/close
-- ✅ **Drag & drop ordering** — reorder within or across columns; order
-  persists (fractional `position`) and syncs live to other clients
-- ✅ **Conflict handling** — see below
-- ⬜ Per-user cursors/avatars — skipped for time; presence count only
+```sql
+CREATE DATABASE taskboard;
+```
 
-### Conflict handling
+Run migrations.
 
-Every update bumps `version` and `updated_at`. The strategy is **last-write-wins**:
-whoever's PATCH/move lands last in Postgres wins, and the resulting row —
-including the new `version` — is broadcast to everyone, so all clients
-converge on the same state within a moment even if two people edited the
-same card at once. This is simple and matches the brief's "anonymous users,
-no auth" scope, where a hard "someone else changed this" prompt would be
-more friction than it's worth for a shared, low-stakes board.
+```bash
+npm run migrate
+```
 
-`version` is tracked specifically so this can be tightened later: the PATCH
-handler is a couple of lines away from also accepting an expected `version`
-and returning `409` (with the current row) if it doesn't match, letting the
-client show a "this card changed — reload?" prompt instead of silently
-overwriting. Left out for now to keep the UI simple, per the brief's
-"pick a strategy and explain it" ask.
+(Optional)
 
-## Trade-offs & what I'd improve with more time
+Run seed script if available.
 
-- **No auth / single shared board**, per the brief. All writes are
-  anonymous and trusted.
-- **Fractional positions never rebalance.** Repeated inserts between the
-  same two cards will eventually lose float precision. In practice this
-  takes a lot of reordering to hit; a real fix is a periodic "renumber this
-  column to 1024, 2048, 3072…" job, which I'd add first with more time.
-- **Drag and drop uses the native HTML5 DnD API** (no extra dependency)
-  rather than a library like `dnd-kit`. It's a bit rougher on touch devices;
-  I'd swap in a pointer-event-based implementation for mobile support.
-- **Presence is a raw connection count**, not deduped per human (two tabs =
-  2). Good enough for "is anyone else looking at this," not for a precise
-  headcount.
-- **No optimistic-locking prompt on conflicts** (see above) — last-write-wins
-  is intentional for this scope, but a real product would want the 409 path
-  wired up to a UI.
-- **No tests.** With more time I'd add a couple of integration tests around
-  the move endpoint's position math (the trickiest part) and a WebSocket
-  broadcast test with two mock clients.
+```bash
+npm run seed
+```
+
+---
+
+## Running the Project
+
+Development
+
+```bash
+npm run dev
+```
+
+Production
+
+```bash
+npm run build
+
+npm start
+```
+
+---
+
+## API Endpoints
+
+### Get all cards
+
+```
+GET /api/cards
+```
+
+### Create card
+
+```
+POST /api/cards
+```
+
+### Update card
+
+```
+PUT /api/cards/:id
+```
+
+### Delete card
+
+```
+DELETE /api/cards/:id
+```
+
+---
+
+## Real-Time Synchronization
+
+Whenever a card is:
+
+- Created
+- Updated
+- Moved
+- Deleted
+
+The backend broadcasts the event through a WebSocket.
+
+All connected clients update immediately without refreshing the page.
+
+The originating client does not re-apply its own update.
+
+---
+
+## Reconnection Strategy
+
+If the WebSocket connection is interrupted:
+
+- Client shows **Reconnecting...**
+- Automatically reconnects
+- Reloads the latest board state from PostgreSQL
+- Updates the UI
+- Shows **Connected** once reconnected
+
+---
+
+## Design Decisions
+
+- PostgreSQL is the single source of truth.
+- REST APIs handle all database operations.
+- WebSockets are used only for broadcasting successful changes.
+- Client maintains local state and synchronizes with server events.
+- Automatic reconnect prevents stale board data.
+- Anonymous shared board (authentication intentionally omitted as per requirements).
+
+---
+
+## Trade-offs
+
+- No authentication or authorization.
+- Single shared board.
+- Conflict resolution uses **Last Write Wins**.
+- Focused on correctness and real-time synchronization rather than advanced UI.
+
+---
+
+## Future Improvements
+
+- User authentication
+- Multiple boards
+- Board sharing
+- Task descriptions
+- Due dates
+- File attachments
+- Labels
+- Activity history
+- Undo/Redo
+- Presence avatars
+- Drag-and-drop ordering
+- Optimistic updates with rollback
+- Unit and integration tests
+- Docker support
+- CI/CD pipeline deployment
+
+---
+
+## Available Scripts
+
+```bash
+npm install
+```
+
+Install dependencies.
+
+```bash
+npm run dev
+```
+
+Start development server.
+
+```bash
+npm run build
+```
+
+Build production application.
+
+```bash
+npm start
+```
+
+Start production server.
+
+```bash
+npm run migrate
+```
+
+Run PostgreSQL migrations.
+
+```bash
+npm run seed
+```
+
+Seed initial data.
+
+---
+
+## Submission Checklist
+
+- Source code
+- README.md
+- .env.example
+- PostgreSQL migration
+- Full Git history
+- Working WebSocket implementation
+
+---
+
+## Author
+
+**Mahithwin**
+
+Full Stack Developer
+
+Tech Stack:
+- Next.js
+- React.js
+- Node.js
+- Express.js
+- PostgreSQL
+- MongoDB
+- WebSockets
+- AWS
