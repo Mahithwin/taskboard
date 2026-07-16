@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import CardItem from './CardItem';
 
 function AddCardForm({ onAdd }) {
@@ -18,7 +19,8 @@ function AddCardForm({ onAdd }) {
   if (!open) {
     return (
       <button type="button" className="add-card-toggle" onClick={() => setOpen(true)}>
-        + Add card
+        <Plus size={14} strokeWidth={2.25} />
+        Add card
       </button>
     );
   }
@@ -75,6 +77,8 @@ export default function Column({
   onDragOverColumn,
   onDrop,
 }) {
+  const [isOver, setIsOver] = useState(false);
+
   return (
     <section className="column">
       <header className="column-header">
@@ -83,16 +87,25 @@ export default function Column({
       </header>
 
       <div
-        className="column-body"
+        className={`column-body${isOver && draggingId ? ' drag-active' : ''}`}
         onDragOver={(e) => {
           e.preventDefault();
           if (e.target === e.currentTarget) onDragOverColumn(status);
         }}
+        onDragEnter={() => draggingId && setIsOver(true)}
+        onDragLeave={(e) => {
+          if (e.target === e.currentTarget) setIsOver(false);
+        }}
         onDrop={(e) => {
           e.preventDefault();
+          setIsOver(false);
           onDrop();
         }}
       >
+        {cards.length === 0 && !draggingId && (
+          <p className="column-empty">No cards yet — add one below</p>
+        )}
+
         {cards.map((card) => (
           <CardItem
             key={card.id}

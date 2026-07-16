@@ -4,6 +4,18 @@ A shared Trello-style board (To Do / In Progress / Done) that syncs live across
 every open browser over a WebSocket, backed by Postgres. Built for the Hyring
 take-home task.
 
+## Design
+
+The UI leans into a concrete metaphor — a leather portfolio on a walnut
+desk — rather than a generic dark theme: warm charcoal background, cream
+note-cards, and a single muted brass accent standing in for gold leaf. Each
+card carries a small brass "pin," a literal nod to a physical pinboard that
+also marks the drag handle. Fraunces (serif) carries the page title, Manrope
+handles UI text, and IBM Plex Mono is reserved for counts and status badges.
+Delete requires an inline confirm (no accidental data loss, no jarring
+browser `confirm()` dialog); empty columns get a direct prompt instead of
+looking broken.
+
 ## Stack
 
 - **Next.js 14** (App Router) — UI + REST API routes

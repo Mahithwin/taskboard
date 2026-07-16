@@ -173,8 +173,9 @@ export default function Board({ initialCards }) {
     <div className="board-page">
       <header className="board-header">
         <div>
+          <span className="board-eyebrow">Shared board · Live</span>
           <h1>Real-Time Task Board</h1>
-          <p className="board-subtitle">Changes sync live to every open browser.</p>
+          <p className="board-subtitle">Every change syncs instantly, across every open window.</p>
         </div>
         <ConnectionStatus status={status} presenceCount={presenceCount} />
       </header>

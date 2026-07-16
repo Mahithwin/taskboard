@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 export default function CardItem({
   card,
@@ -12,6 +13,7 @@ export default function CardItem({
   onDelete,
 }) {
   const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draft, setDraft] = useState(card.title);
   const inputRef = useRef(null);
 
@@ -23,6 +25,7 @@ export default function CardItem({
   }, [editing]);
 
   function startEdit() {
+    setConfirmingDelete(false);
     setDraft(card.title);
     setEditing(true);
   }
@@ -57,6 +60,8 @@ export default function CardItem({
         onDragOverCard(card, isAfter);
       }}
     >
+      <span className="card-pin" aria-hidden="true" />
+
       {editing ? (
         <input
           ref={inputRef}
@@ -75,19 +80,50 @@ export default function CardItem({
         </p>
       )}
 
-      <div className="card-actions">
-        <button type="button" className="card-action" onClick={startEdit} aria-label="Rename card">
-          Rename
-        </button>
-        <button
-          type="button"
-          className="card-action card-action-danger"
-          onClick={() => onDelete(card.id)}
-          aria-label="Delete card"
-        >
-          Delete
-        </button>
-      </div>
+      {confirmingDelete ? (
+        <div className="card-confirm">
+          <span>Delete this card?</span>
+          <div className="card-confirm-actions">
+            <button
+              type="button"
+              className="card-confirm-btn yes"
+              onClick={() => onDelete(card.id)}
+            >
+              Delete
+            </button>
+            <button
+              type="button"
+              className="card-confirm-btn no"
+              onClick={() => setConfirmingDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        !editing && (
+          <div className="card-actions">
+            <button
+              type="button"
+              className="card-icon-btn"
+              onClick={startEdit}
+              aria-label="Rename card"
+              title="Rename"
+            >
+              <Pencil size={13} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              className="card-icon-btn danger"
+              onClick={() => setConfirmingDelete(true)}
+              aria-label="Delete card"
+              title="Delete"
+            >
+              <Trash2 size={13} strokeWidth={2} />
+            </button>
+          </div>
+        )
+      )}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { Users } from 'lucide-react';
+
 const LABELS = {
   connected: 'Connected',
   reconnecting: 'Reconnecting…',
@@ -14,7 +16,8 @@ export default function ConnectionStatus({ status, presenceCount }) {
         {LABELS[status] || 'Connecting…'}
       </span>
       <span className="presence-pill">
-        👥 {presenceCount} online
+        <Users size={13} strokeWidth={2.25} />
+        {presenceCount} online
       </span>
     </div>
   );
