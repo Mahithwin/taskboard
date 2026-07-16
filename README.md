@@ -15,11 +15,15 @@ take-home task.
 
 ```bash
 npm install
-cp .env.example .env      # edit DATABASE_URL if needed
+cp .env.example .env      # Windows (PowerShell/cmd): copy .env.example .env
 npm run migrate           # creates the cards table
 npm run seed               # optional: adds a few sample cards
 npm run dev                 # http://localhost:3000
 ```
+
+Everything else (`npm run dev` / `build` / `start` / `migrate` / `seed`) works
+the same on Windows, macOS, and Linux — the scripts use `cross-env` so
+`NODE_ENV` gets set correctly regardless of shell.
 
 For production: `npm run build` then `npm start` (also runs `server.js`, so
 the WebSocket hub is included).
