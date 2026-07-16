@@ -16,6 +16,30 @@ Delete requires an inline confirm (no accidental data loss, no jarring
 browser `confirm()` dialog); empty columns get a direct prompt instead of
 looking broken.
 
+## Troubleshooting
+
+**`SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string`**
+Postgres never received a password — meaning `DATABASE_URL` isn't reaching
+the app. In order of likelihood:
+1. **`.env` doesn't exist, or isn't really named `.env`.** Windows/Explorer
+   sometimes saves it as `.env.txt` with the extension hidden. Confirm with
+   `dir /a` (cmd) or `Get-ChildItem -Force` (PowerShell) in the project root
+   — you should see `.env` sitting next to `package.json`.
+2. **You edited `.env` while the server was already running.** Env vars are
+   only read at startup — stop (`Ctrl+C`) and re-run `npm run dev`.
+3. **Your Postgres password has special characters** (`@ : / % #` etc.) that
+   need URL-encoding inside `postgres://user:PASSWORD@host:port/db`. Easiest
+   fix: temporarily set a plain alphanumeric password for the `postgres`
+   role, or percent-encode the special characters.
+
+**`ECONNREFUSED 127.0.0.1:5432`**
+Postgres isn't running. Start it (Windows: Services app → find the
+`postgresql-x64-*` service; macOS/Linux: `brew services start postgresql` or
+`sudo service postgresql start`), then re-run `npm run dev`.
+
+**`relation "cards" does not exist`**
+Migrations haven't run against this database yet: `npm run migrate`.
+
 ## Stack
 
 - **Next.js 14** (App Router) — UI + REST API routes

@@ -16,6 +16,13 @@ const { WebSocketServer } = require('ws');
 const dev = process.env.NODE_ENV !== 'production';
 const port = parseInt(process.env.PORT || '3000', 10);
 
+if (!process.env.DATABASE_URL) {
+  console.warn(
+    '\n[taskboard] Warning: DATABASE_URL is not set (checked .env). ' +
+      'API routes that hit Postgres will fail until this is fixed.\n'
+  );
+}
+
 const app = next({ dev });
 const handle = app.getRequestHandler();
 
